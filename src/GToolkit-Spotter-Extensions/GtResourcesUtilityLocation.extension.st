@@ -9,8 +9,7 @@ GtResourcesUtilityLocation >> spotterForPathResourcesFor: aStep [
 		filter: GtNullFilter item: [ :aFilter :aContext | 
 			(aContext textTrimmed beginsWith: 'Path') ifTrue: [
 				| aPath |
-				aPath := GtResourcesUtilityPathExtractor new
-					pathFrom: aContext textTrimmed.
+				aPath := GtResourcesUtility  spotterPathFrom: aContext textTrimmed.
 				aPath ifNotNil: [ 
 					| aResult |
 					aResult := self resourceAtPath: aPath.

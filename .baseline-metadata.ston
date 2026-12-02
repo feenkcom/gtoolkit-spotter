@@ -1,6 +1,6 @@
 {
 	"repositories" : {
-		"github://feenkcom/Brick/src" : "v0.9.204",
-		"github://feenkcom/gtoolkit-examples/src" : "v0.8.155"
+		"github://feenkcom/Brick/src" : "v0.9.205",
+		"github://feenkcom/gtoolkit-examples/src" : "v0.8.156"
 	}
 }

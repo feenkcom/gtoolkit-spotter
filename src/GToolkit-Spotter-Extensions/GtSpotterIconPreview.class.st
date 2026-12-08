@@ -158,16 +158,17 @@ GtSpotterIconPreview >> newClipboardElement [
 
 { #category : #'instance creation' }
 GtSpotterIconPreview >> newCodeEditor [
-	^ BrEditor new
+	| anEditor |
+	anEditor := BrEditor new.
+	^ anEditor
 		aptitude: BrGlamorousCodeEditorAptitude;
 		beReadOnlyWithSelection;
-		background: Color white;
+		background: anEditor theme default contentBackground;
 		margin: (BlInsets all: 5);
 		vFitContent;
 		hFitContent;
 		text: self newIconCreationCode;
-		constraintsDo: [ :c | 
-			c linear vertical alignCenter ]
+		constraintsDo: [ :c | c linear vertical alignCenter ]
 ]
 
 { #category : #'instance creation' }

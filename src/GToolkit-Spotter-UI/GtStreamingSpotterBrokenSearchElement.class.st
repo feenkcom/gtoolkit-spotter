@@ -113,7 +113,7 @@ GtStreamingSpotterBrokenSearchElement >> newDebugButton [
 { #category : #'private - instance creation' }
 GtStreamingSpotterBrokenSearchElement >> newErrorLabel [
 	^ BrLabel new
-		aptitude: (BrGlamorousLabelAptitude new foreground: BrGlamorousColors linkWithErrorColor);
+		aptitude: (BrGlamorousLabelAptitude new foreground: self theme status errorTextForeground);
 		hMatchParent;
 		vFitContent;
 		alignCenterLeft

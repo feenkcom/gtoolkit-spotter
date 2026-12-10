@@ -78,10 +78,14 @@ GtStreamingSpotterPreviewElement >> initialize [
 				executionConfiguration: (AsyncFutureExecutionConfiguration new
 						customGroup: #Spotter;
 						lowPriority);
-				whenPending: [ labelElement text: 'Rendering...'.
+				whenPending: [ labelElement
+						aptitudeDo: [ :anAptitude | anAptitude foreground: labelElement theme label metadataTextForeground ].
+					labelElement text: 'Rendering...'.
 					previewContainer removeChildren ];
 				whenSuccess: [ :aPreviewElement :aPreviewAssociation | 
 					previewContainer removeChildren.
+					labelElement
+						aptitudeDo: [ :anAptitude | anAptitude foreground: labelElement theme label summaryTextForeground ].
 					labelElement text: aPreviewAssociation key.
 					previewContainer addChild: aPreviewAssociation value ];
 				whenError: [ :aPreviewElement :anError | 

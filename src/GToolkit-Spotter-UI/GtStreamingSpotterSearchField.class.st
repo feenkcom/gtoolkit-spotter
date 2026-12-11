@@ -18,10 +18,7 @@ GtStreamingSpotterSearchField >> initialize [
 				top: 7
 				left: 10
 				bottom: 7
-				right: 10);
-		addAptitude: (BrLazyStyleCommonAptitude new
-				default: [ :aStyle :aTheme | aStyle border: (BlBorder paint: aTheme editor borderColor width: 1) ];
-				focused: [ :aStyle :aTheme | aStyle border: (BlBorder paint: aTheme editor focusedBorderColor width: 1) ]).
+				right: 10).
 	self requestFocus.
 	self editor
 		when: BrTextEditorModifiedEvent

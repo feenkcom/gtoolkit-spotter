@@ -16,44 +16,39 @@ Class {
 GtStreamingSpotterHeaderElement >> initialize [
 	super initialize.
 
-	self hMatchParent.
-	self vFitContent.
+	self
+		hMatchParent;
+		vFitContent;
+		background: self theme default contentBackground;
+		padding: (BlInsets
+				top: 4
+				left: 12
+				bottom: 8
+				right: 12).
 
 	breadcrumb := GtStreamingSpotterBreadcrumb new.
-	breadcrumb background: self theme header secondaryBackgroundColor.
-	breadcrumb padding: (BlInsets left: 2).
-
-	searchField := GtStreamingSpotterSearchField new.
-	searchField
-		vFitContent;
-		hMatchParent;
-		padding: (BlInsets all: 10);
-		margin: (BlInsets left: 2).
-
-	debugButton := BrButton new
-		aptitude: BrGlamorousButtonWithIconCircularAptitude
-			- BrGlamorousButtonExteriorAptitude
-			+ BrGlamorousButtonFlatExteriorAptitude;
-		icon: BrGlamorousVectorIcons driller ;
-		label: 'Drill into Spotter';
-		constraintsDo: [ :c |
-			c ignoreByLayout.
-			c ignored horizontal alignRight.
-			c ignored vertical alignCenter ];
-		action: [ :aButton | GtInspector openOn: spotter from: aButton ].
-
-	self addChildren: {
-		BrFrame new
-			hMatchParent;
+	searchField := GtStreamingSpotterSearchField new
 			vFitContent;
-			addChildren: { breadcrumb . debugButton }.
-		searchField.
-		(BlElement new
+			hMatchParent.
+	debugButton := BrButton new
+			aptitude: BrGlamorousButtonWithIconCircularAptitude - BrGlamorousButtonExteriorAptitude
+					+ BrGlamorousButtonFlatExteriorAptitude;
+			beSmallSize;
+			icon: BrGlamorousVectorIcons driller;
+			label: 'Drill into Spotter';
 			constraintsDo: [ :c | 
-				c horizontal matchParent.
-				c vertical exact: 1 ];
-			background: self theme header secondaryBackgroundColor).
-	}
+				c ignoreByLayout.
+				c ignored horizontal alignRight.
+				c ignored vertical alignCenter ];
+			action: [ :aButton | GtInspector openOn: spotter from: aButton ].
+
+	self
+		addChildren: {BrFrame new
+					hMatchParent;
+					vFitContent;
+					addChildren: {breadcrumb.
+							debugButton}.
+				searchField}
 ]
 
 { #category : #'api - spotter' }

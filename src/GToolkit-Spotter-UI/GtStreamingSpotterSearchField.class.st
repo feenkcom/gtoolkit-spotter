@@ -9,10 +9,20 @@ Class {
 { #category : #initialization }
 GtStreamingSpotterSearchField >> initialize [
 	super initialize.
-
-	self aptitude: (BrGlamorousRegularEditorAptitude new fontSize: 18).
+	self
+		aptitude: BrGlamorousRegularEditorAptitude;
+		geometry: (BlRoundedRectangleGeometry cornerRadius: 4);
+		background: self theme default contentBackground;
+		addAptitude: BrGlamorousFocusableShadowAptitude new;
+		padding: (BlInsets
+				top: 7
+				left: 10
+				bottom: 7
+				right: 10);
+		addAptitude: (BrLazyStyleCommonAptitude new
+				default: [ :aStyle :aTheme | aStyle border: (BlBorder paint: aTheme editor borderColor width: 1) ];
+				focused: [ :aStyle :aTheme | aStyle border: (BlBorder paint: aTheme editor focusedBorderColor width: 1) ]).
 	self requestFocus.
-	
 	self editor
 		when: BrTextEditorModifiedEvent
 		do: [ :anEvent | spotter currentStep searchQuery: anEvent currentTarget text asString ]
@@ -20,7 +30,7 @@ GtStreamingSpotterSearchField >> initialize [
 
 { #category : #'private - event handling' }
 GtStreamingSpotterSearchField >> onCurrentStepChanged: anAnnouncement [
-	self text: anAnnouncement spotterStep searchQuery.
+	self text: (self textForSearchQuery: anAnnouncement spotterStep searchQuery).
 	self requestFocus
 ]
 
@@ -30,10 +40,10 @@ GtStreamingSpotterSearchField >> onSpotterChanged [
 	Note: #onSpotterChanged is sent before #subscribeToSpotter
 	which means that if you perform any operation that triggers an announcement it will be ignored because the receiver
 	didn't get a chance to subscribe to any announcement. Override #onPostSpotterChanged if you
-	wish to perform an operation that requires an announcement, but keep in mind that this is not the most efficient way"
-	<generatedFrom: #'TGtRobocoderWithObjectTraitTemplate>>#onObjectChangedTemplate'>
+	wish to perform any operation that requires an announcement, but keep in mind that it is not the most efficient way"
 
-	self text: spotter currentStep searchQuery
+	<generatedFrom: #'TGtRobocoderWithObjectTraitTemplate>>#onObjectChangedTemplate'>
+	self text: (self textForSearchQuery: spotter currentStep searchQuery)
 ]
 
 { #category : #'api - spotter' }
@@ -45,6 +55,16 @@ GtStreamingSpotterSearchField >> subscribeToSpotter [
 	<generatedFrom: #'TGtRobocoderWithObjectTraitTemplate>>#subscribeToObjectTemplate'>
 	
 	spotter when: GtSpotterCurrentStepChanged send: #onCurrentStepChanged: to: self
+]
+
+{ #category : #'private - text' }
+GtStreamingSpotterSearchField >> textForSearchQuery: aQuery [
+	| aGhostText |
+	aGhostText := 'Search…' asRopedText
+			defaultFont: self theme editor defaultTextFont;
+			foreground: self theme label metadataTextForeground;
+			yourself.
+	^ aQuery asRopedText attribute: (BrGhostTextAttribute for: aGhostText)
 ]
 
 { #category : #'api - spotter' }

@@ -4,6 +4,22 @@ Class {
 	#category : #'GToolkit-Spotter-Examples-Examples'
 }
 
+{ #category : #asserting }
+GtSpotterByScripterExamples >> assertSearchQuery: aQuery ghostVisible: isVisible in: aScripter [
+	aScripter
+		assertStep: [ :aStep | 
+			aStep
+				label: 'Check the query and whether the search hint is visible';
+				// GtStreamingSpotterSearchField;
+				value: [ :aField | aField text asString ] equals: aQuery;
+				value: [ :aField | aField spotter currentStep searchQuery ] equals: aQuery;
+				value: [ :aField | 
+						((aField query // BrLabel)
+							@ [ :aLabel | aLabel text asString = 'Search…' and: [ aLabel isVisible ] ])
+							isNotEmpty ]
+					equals: isVisible ]
+]
+
 { #category : #accessing }
 GtSpotterByScripterExamples >> defaultStepOnStart [
 	<gtExample>
@@ -32,6 +48,38 @@ GtSpotterByScripterExamples >> scripter [
 	<gtExample>
 	<return: #BlScripter>
 	^ BlScripter new
+]
+
+{ #category : #examples }
+GtSpotterByScripterExamples >> spotterBreadcrumbItemBorderAppearsOnHover [
+	<gtExample>
+	<return: #BlScripter>
+	| scripter breadcrumbItem |
+	scripter := self spotterElementOnStart.
+	breadcrumbItem := [ :aStep | 
+		aStep
+			// GtStreamingSpotterBreadcrumb;
+			on: BrButton index: 1 ].
+	scripter
+		assertStep: [ :aStep | 
+			aStep label: 'The breadcrumb has no border at rest'.
+			breadcrumbItem value: aStep.
+			aStep value: [ :aButton | aButton border ] equals: BlBorder empty ].
+	scripter mouseMoveOverStep: breadcrumbItem.
+	scripter
+		assertStep: [ :aStep | 
+			aStep label: 'Hovering the breadcrumb shows the theme hover border'.
+			breadcrumbItem value: aStep.
+			aStep
+				value: [ :aButton | aButton border paint color ]
+				equals: [ :aButton | aButton theme button hoveredBorderColor ] ].
+	scripter mouseMoveOverStep: [ :aStep | aStep // GtStreamingSpotterSearchField ].
+	scripter
+		assertStep: [ :aStep | 
+			aStep label: 'Moving away clears the breadcrumb border'.
+			breadcrumbItem value: aStep.
+			aStep value: [ :aButton | aButton border ] equals: BlBorder empty ].
+	^ scripter
 ]
 
 { #category : #accessing }
@@ -290,6 +338,35 @@ GtSpotterByScripterExamples >> spotterElementOnCategorySampleDiveInSecondCategor
 	self assert: actOn toolToSend class equals: GtInspectorTool.
 	self assert: actOn toolToSend object class equals: GtSpotterStartCategorySample.
 
+	^ scripter
+]
+
+{ #category : #examples }
+GtSpotterByScripterExamples >> spotterElementOnCategorySampleRestoresSearchQuery [
+	<gtExample>
+	<return: #BlScripter>
+	| scripter |
+	scripter := self spotterElementOnCategorySample.
+	scripter typeStep: [ :aStep | aStep text: '5' ].
+	scripter
+		shortcutStep: [ :aStep | 
+			aStep
+				label: 'Dive into the selected category';
+				combination: BlKeyCombination primaryShiftArrowRight ].
+	self
+		assertSearchQuery: ''
+		ghostVisible: true
+		in: scripter.
+	scripter
+		clickStep: [ :aStep | 
+			aStep
+				label: 'Return to the first step using the breadcrumb';
+				// GtStreamingSpotterBreadcrumb;
+				on: BrButton index: 1 ].
+	self
+		assertSearchQuery: '5'
+		ghostVisible: false
+		in: scripter.
 	^ scripter
 ]
 
@@ -614,6 +691,29 @@ GtSpotterByScripterExamples >> spotterElementOnStartSampleCheckSelection [
 				value: [ :aCandidate | aCandidate background ]
 					equals: [ :aCandidate | aCandidate theme item deselectedColor asBlBackground ] ].
 
+	^ scripter
+]
+
+{ #category : #examples }
+GtSpotterByScripterExamples >> spotterElementOnStartSearchHintFollowsQuery [
+	<gtExample>
+	<return: #BlScripter>
+	| scripter |
+	scripter := self spotterElementOnStartSample.
+	self
+		assertSearchQuery: ''
+		ghostVisible: true
+		in: scripter.
+	scripter typeStep: [ :aStep | aStep text: '2' ].
+	self
+		assertSearchQuery: '2'
+		ghostVisible: false
+		in: scripter.
+	scripter keyPressStep: [ :aStep | aStep key: BlKeyboardKey backspace ].
+	self
+		assertSearchQuery: ''
+		ghostVisible: true
+		in: scripter.
 	^ scripter
 ]
 

@@ -23,14 +23,16 @@ BaselineOfGToolkitSpotter >> baseline: spec [
 			baseline: 'Brick' with: [
 				spec repository: 'github://feenkcom/Brick:main/src' ];
 			baseline: 'GToolkitExamples' with: [
-				spec repository: 'github://feenkcom/gtoolkit-examples:main/src' ].
+				spec repository: 'github://feenkcom/gtoolkit-examples:main/src' ];
+			baseline: 'Unicode' with: [ 
+				spec repository: 'github://feenkcom/pharo-unicode/src' ].
 		spec 
 			package: 'GToolkit-Spotter' with: [
 				spec requires: #('Brick' ). ];
 			package: 'GToolkit-Spotter-UI' with: [
 				spec requires: #('GToolkit-Spotter' 'Brick'). ];
 			package: 'GToolkit-Spotter-Extensions' with: [
-				spec requires: #('GToolkit-Spotter' 'GToolkit-Spotter-UI'). ];
+				spec requires: #('GToolkit-Spotter' 'GToolkit-Spotter-UI' 'Unicode'). ];
 			package: 'GToolkit-Spotter-Examples' with: [
 				spec requires: #('GToolkitExamples' 'GToolkit-Spotter' 'GToolkit-Spotter-UI'). ]. ]
 ]

@@ -72,15 +72,20 @@ GtStreamingSpotterStepElement >> initialize [
 	loadingItemsProviders := AsyncMutex for: IdentitySet new.
 	asyncErrorHandler := AsyncPassExceptionHandler new.
 	executionConfiguration := AsyncFutureExecutionConfiguration new
-		errorHandler: asyncErrorHandler;
-		customGroup: #Spotter.
+			errorHandler: asyncErrorHandler;
+			customGroup: #Spotter.
 
 	resultsElement := BrGroupedList new.
 	resultsElement
 		matchParent;
 		when: BrSelectionChanged do: [ self onSelectedCandidateMaybeChanged ];
-		when: BrItemsProviderItemsChangedEvent do: [ self onSelectedCandidateMaybeChanged ];
-		headerElementStencil: [ self newCategoryElement id: GtSpotterCategoryElementId; spotterStep: spotterStep ];
+		when: BrItemsProviderItemsChangedEvent
+			do: [ self onSelectedCandidateMaybeChanged ];
+		addEventFilterOn: BlMouseWheelEvent
+			do: [ :anEvent | self onResultsMouseWheel: anEvent ];
+		headerElementStencil: [ self newCategoryElement
+				id: GtSpotterCategoryElementId;
+				spotterStep: spotterStep ];
 		headerDataBinder: [ :aCategoryElement :eachGroup | aCategoryElement group: eachGroup ].
 
 	self addChild: resultsElement
@@ -161,6 +166,15 @@ GtStreamingSpotterStepElement >> onLoadingStarted: anItemsProviderStartedLoading
 				ifFalse: [ aCollection add: anItemsProvider ] ] ]
 ]
 
+{ #category : #private }
+GtStreamingSpotterStepElement >> onResultsMouseWheel: anEvent [
+	| aViewport |
+	(anEvent vector isZero or: [ anEvent isPrimarilyHorizontal ])
+		ifTrue: [ ^ self ].
+	aViewport := resultsElement childNamed: #scrollable.
+	aViewport smoothScroller ifNotNil: [ aViewport stopScroll ]
+]
+
 { #category : #'private - event handling' }
 GtStreamingSpotterStepElement >> onSearchQueryChanged [
 	| aGroupesStream aGroupesItemProvider |
@@ -168,14 +182,17 @@ GtStreamingSpotterStepElement >> onSearchQueryChanged [
 	loadedItemsProviders lock: [ :aSet | aSet removeAll ].
 	loadingItemsProviders lock: [ :aSet | aSet removeAll ].
 
-	aGroupesStream := spotterStep createSearchResultsStream collect: (WeakMessageSend receiver: self selector: #createGroup:).
+	aGroupesStream := spotterStep createSearchResultsStream
+			collect: (WeakMessageSend receiver: self selector: #createGroup:).
 
 	aGroupesItemProvider := BrStreamItemsProvider new
 			executionConfiguration: executionConfiguration;
 			stream: aGroupesStream.
 
-	resultsElement groupsProvider: aGroupesItemProvider.
-	resultsElement selectOne: 2
+	resultsElement
+		groupsProvider: aGroupesItemProvider;
+		selectOne: 2;
+		scrollToIndex: 1 offset: 0
 ]
 
 { #category : #'private - event handling' }
@@ -195,14 +212,32 @@ GtStreamingSpotterStepElement >> onSpotterStepChanged [
 	self onSearchQueryChanged
 ]
 
+{ #category : #private }
+GtStreamingSpotterStepElement >> selectAndRevealItemUsing: aSelectionBlock [
+	| aPreviousIndex |
+	aPreviousIndex := resultsElement selectedIndices
+			ifEmpty: [ nil ]
+			ifNotEmpty: [ :theIndices | theIndices first ].
+	aSelectionBlock value: resultsElement.
+	resultsElement
+		selectedEntityDo: [ :anEntity :anIndex | 
+			(anEntity isItem and: [ anIndex ~= aPreviousIndex ])
+				ifTrue: [ (resultsElement childNamed: #scrollable) stopScroll.
+					resultsElement
+						dispatchEvent: (BrScrollToItemWish new
+								index: anIndex;
+								smooth: true;
+								yourself) ] ]
+]
+
 { #category : #'api - selection' }
 GtStreamingSpotterStepElement >> selectNextItem [
-	resultsElement selectNext
+	self selectAndRevealItemUsing: [ :aList | aList selectNext ]
 ]
 
 { #category : #'api - selection' }
 GtStreamingSpotterStepElement >> selectPreviousItem [
-	resultsElement selectPrevious
+	self selectAndRevealItemUsing: [ :aList | aList selectPrevious ]
 ]
 
 { #category : #'api - selection' }

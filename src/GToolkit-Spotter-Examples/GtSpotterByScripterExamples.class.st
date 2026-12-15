@@ -43,6 +43,31 @@ GtSpotterByScripterExamples >> elementOnStartWithExceptionsInSearch [
 	^ self spotterElementOnStartWithExceptionsInSearch elementWithoutParent
 ]
 
+{ #category : #private }
+GtSpotterByScripterExamples >> fireShortcut: aKeyCombination on: aField [
+	| aBuffer |
+	aBuffer := BlKeyboardBuffer new.
+	aKeyCombination asBufferKeys
+		do: [ :aKey | aBuffer add: (BlKeyDownEvent new key: aKey) ].
+	BlEvent fireEvent: (BlShortcutEvent new buffer: aBuffer) target: aField
+]
+
+{ #category : #private }
+GtSpotterByScripterExamples >> navigateToResult: anIndex with: aKeyCombination in: aScripter [
+	aScripter
+		shortcutStep: [ :aStep | 
+			aStep
+				combination: aKeyCombination;
+				onBreadthFirstChildOfClass: GtStreamingSpotterSearchField ].
+	self waitForVisibleResult: anIndex in: aScripter
+]
+
+{ #category : #private }
+GtSpotterByScripterExamples >> resultsListIn: aScripter [
+	aScripter element
+		currentStepElementDo: [ :aStep | ^ (aStep query // BrGroupedList) anyOne ]
+]
+
 { #category : #accessing }
 GtSpotterByScripterExamples >> scripter [
 	<gtExample>
@@ -80,6 +105,69 @@ GtSpotterByScripterExamples >> spotterBreadcrumbItemBorderAppearsOnHover [
 			breadcrumbItem value: aStep.
 			aStep value: [ :aButton | aButton border ] equals: BlBorder empty ].
 	^ scripter
+]
+
+{ #category : #examples }
+GtSpotterByScripterExamples >> spotterCancelsKeyboardScrollOnReversal [
+	<gtExample>
+	<return: #BlScripter>
+	| aScripter aViewport anOffset |
+	aScripter := self spotterElementWithOverflowingResults.
+	self
+		navigateToResult: 3
+		with: BlKeyCombination arrowDown
+		in: aScripter.
+	aViewport := (self resultsListIn: aScripter) childNamed: #scrollable.
+	anOffset := aViewport computeVerticalScrollOffset.
+	aScripter
+		doStep: [ :aStep | 
+			aStep
+				label: 'Reverse direction while the scroll is active';
+				onBreadthFirstChildOfClass: GtStreamingSpotterSearchField;
+				block: [ :aField | 
+					self fireShortcut: BlKeyCombination arrowDown on: aField.
+					aScripter pulse.
+					self assert: aViewport scrollState equals: #settling.
+					self fireShortcut: BlKeyCombination arrowUp on: aField ] ].
+	self waitForVisibleResult: 3 in: aScripter.
+	self assert: aViewport computeVerticalScrollOffset equals: anOffset.
+	^ aScripter
+]
+
+{ #category : #examples }
+GtSpotterByScripterExamples >> spotterCancelsKeyboardScrollOnSearchChange [
+	<gtExample>
+	<return: #BlScripter>
+	| aScripter aResultsList aViewport |
+	aScripter := self spotterElementWithOverflowingResults.
+	#(3 4 5 6 8)
+		do: [ :anIndex | 
+			self
+				navigateToResult: anIndex
+				with: BlKeyCombination arrowDown
+				in: aScripter ].
+	aResultsList := self resultsListIn: aScripter.
+	aViewport := aResultsList childNamed: #scrollable.
+	self assert: aViewport computeVerticalScrollOffset > 0.
+	aScripter
+		doStep: [ :aStep | 
+			aStep
+				label: 'Change the search query while the scroll is active';
+				onBreadthFirstChildOfClass: GtStreamingSpotterSearchField;
+				block: [ :aField | 
+					self fireShortcut: BlKeyCombination arrowDown on: aField.
+					aScripter pulse.
+					self assert: aViewport scrollState equals: #settling.
+					aScripter element spotter currentStep searchQuery: '1'.
+					self assert: aViewport scrollState equals: #idle ] ].
+	aScripter wait
+		forCondition: [ aResultsList maxSelectionIndex = 12
+					and: [ aResultsList selectedItems anySatisfy: [ :each | each item = 1 ] ] ]
+			pulseDuring: 2 seconds;
+		play.
+	self waitForVisibleResult: 2 in: aScripter.
+	self assert: aViewport computeVerticalScrollOffset equals: 0.
+	^ aScripter
 ]
 
 { #category : #accessing }
@@ -847,9 +935,136 @@ GtSpotterByScripterExamples >> spotterElementOnStartWithNilItems [
 	^ scripter
 ]
 
+{ #category : #examples }
+GtSpotterByScripterExamples >> spotterElementWithOverflowingResults [
+	<gtExample>
+	<return: #BlScripter>
+	| aScripter aResultsList |
+	aScripter := self scripter.
+	aScripter extent: 500 @ 175.
+	aScripter
+		element: (GtStreamingSpotterElement new
+				spotter: (self spotterOnStart: GtSpotterStartCategorySample new)).
+	aResultsList := self resultsListIn: aScripter.
+	aScripter wait
+		forCondition: [ aResultsList maxSelectionIndex = 12 ] pulseDuring: 2 seconds;
+		play.
+	^ aScripter
+]
+
 { #category : #accessing }
 GtSpotterByScripterExamples >> spotterOnStart: aStartObject [
 	<gtExample>
 
 	^ GtSpotter on: aStartObject
+]
+
+{ #category : #examples }
+GtSpotterByScripterExamples >> spotterScrollsToKeyboardSelection [
+	<gtExample>
+	<return: #BlScripter>
+	| aScripter aViewport aScrollStates anOffset |
+	aScripter := self spotterElementWithOverflowingResults.
+	aViewport := (self resultsListIn: aScripter) childNamed: #scrollable.
+	aScrollStates := OrderedCollection new.
+	aViewport
+		when: BlInfiniteScrollChangedEvent
+		do: [ :anEvent | aScrollStates add: anEvent scrollState ].
+	anOffset := aViewport computeVerticalScrollOffset.
+	self
+		navigateToResult: 2
+		with: BlKeyCombination arrowUp
+		in: aScripter.
+	self
+		navigateToResult: 3
+		with: BlKeyCombination arrowDown
+		in: aScripter.
+	self assert: aViewport computeVerticalScrollOffset equals: anOffset.
+	self assert: (aScrollStates includes: #settling) not.
+
+	#(4 5 6)
+		do: [ :anIndex | 
+			self
+				navigateToResult: anIndex
+				with: BlKeyCombination arrowDown
+				in: aScripter ].
+	self assert: (aViewport layout childAtPosition: 8) isNil.
+	aScrollStates removeAll.
+	self
+		navigateToResult: 8
+		with: BlKeyCombination arrowDown
+		in: aScripter.
+	self assert: (aScrollStates includes: #settling).
+	self assert: aViewport computeVerticalScrollOffset > anOffset.
+
+	self
+		navigateToResult: 6
+		with: BlKeyCombination arrowUp
+		in: aScripter.
+	anOffset := aViewport computeVerticalScrollOffset.
+	aScrollStates removeAll.
+	self
+		navigateToResult: 5
+		with: BlKeyCombination arrowUp
+		in: aScripter.
+	self assert: (aScrollStates includes: #settling).
+	self assert: aViewport computeVerticalScrollOffset < anOffset.
+	^ aScripter
+]
+
+{ #category : #examples }
+GtSpotterByScripterExamples >> spotterWheelInterruptsKeyboardScroll [
+	<gtExample>
+	<return: #BlScripter>
+	| aScripter aResultsList aViewport anOffset |
+	aScripter := self spotterElementWithOverflowingResults.
+	#(3 4)
+		do: [ :anIndex | 
+			self
+				navigateToResult: anIndex
+				with: BlKeyCombination arrowDown
+				in: aScripter ].
+	aResultsList := self resultsListIn: aScripter.
+	aViewport := aResultsList childNamed: #scrollable.
+	anOffset := aViewport computeVerticalScrollOffset.
+	self assert: anOffset > 0.
+	aScripter
+		doStep: [ :aStep | 
+			aStep
+				label: 'Scroll up with the wheel while the keyboard seeks a lower result';
+				onBreadthFirstChildOfClass: GtStreamingSpotterSearchField;
+				block: [ :aField | 
+					7 timesRepeat: [ self fireShortcut: BlKeyCombination arrowDown on: aField ].
+					aScripter pulse.
+					self assert: aResultsList selectedIndices equals: #(12).
+					self assert: aViewport smoothScroller isNotNil.
+					BlSpace simulateMouseWheelOn: aViewport by: 0 @ 6.
+					self assert: aViewport smoothScroller isNil ] ].
+	aScripter wait
+		forCondition: [ aViewport scrollState = #idle
+					and: [ aViewport computeVerticalScrollOffset < anOffset ] ]
+			pulseDuring: 2 seconds;
+		label: 'Wait until the wheel scrolls toward the top';
+		play.
+	self assert: aResultsList selectedIndices equals: #(12).
+	^ aScripter
+]
+
+{ #category : #private }
+GtSpotterByScripterExamples >> waitForVisibleResult: anIndex in: aScripter [
+	| aResultsList aViewport |
+	aResultsList := self resultsListIn: aScripter.
+	aViewport := aResultsList childNamed: #scrollable.
+	aScripter wait
+		forCondition: [ (aResultsList selectedIndices = {anIndex}
+					and: [ aViewport scrollState ~= #settling ])
+					and: [ (aViewport layout childAtPosition: anIndex)
+							ifNil: [ false ]
+							ifNotNil: [ :aRow | 
+								aRow isVisibleInSpace
+									and: [ (aViewport bounds inSpace bounds asRectangle expandBy: 0 @ 0.5)
+											containsRect: aRow bounds inSpace bounds asRectangle ] ] ] ]
+			pulseDuring: 2 seconds;
+		label: ('Wait until selected result {1} is fully visible' format: {anIndex});
+		play
 ]

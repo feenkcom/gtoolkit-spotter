@@ -213,7 +213,21 @@ GtStreamingSpotterStepElement >> onSpotterStepChanged [
 ]
 
 { #category : #private }
-GtStreamingSpotterStepElement >> selectAndRevealItemUsing: aSelectionBlock [
+GtStreamingSpotterStepElement >> revealResultAt: anIndex smooth: shouldAnimate [
+	| aViewport |
+	shouldAnimate ifFalse: [ ^ resultsElement scrollToIndex: anIndex ].
+
+	aViewport := resultsElement childNamed: #scrollable.
+	aViewport stopScroll.
+	aViewport isLayoutFrozen ifTrue: [ ^ self ].
+	aViewport layout
+		startSmoothScroll: (GtSpotterSelectionScroller new
+				targetPosition: anIndex;
+				yourself)
+]
+
+{ #category : #private }
+GtStreamingSpotterStepElement >> selectAndRevealItemUsing: aSelectionBlock smooth: shouldAnimate [
 	| aPreviousIndex |
 	aPreviousIndex := resultsElement selectedIndices
 			ifEmpty: [ nil ]
@@ -222,22 +236,31 @@ GtStreamingSpotterStepElement >> selectAndRevealItemUsing: aSelectionBlock [
 	resultsElement
 		selectedEntityDo: [ :anEntity :anIndex | 
 			(anEntity isItem and: [ anIndex ~= aPreviousIndex ])
-				ifTrue: [ (resultsElement childNamed: #scrollable) stopScroll.
-					resultsElement
-						dispatchEvent: (BrScrollToItemWish new
-								index: anIndex;
-								smooth: true;
-								yourself) ] ]
+				ifTrue: [ self revealResultAt: anIndex smooth: shouldAnimate ] ]
 ]
 
 { #category : #'api - selection' }
 GtStreamingSpotterStepElement >> selectNextItem [
-	self selectAndRevealItemUsing: [ :aList | aList selectNext ]
+	self selectNextItemSmooth: true
+]
+
+{ #category : #navigation }
+GtStreamingSpotterStepElement >> selectNextItemSmooth: shouldAnimate [
+	self
+		selectAndRevealItemUsing: [ :aList | aList selectNext ]
+		smooth: shouldAnimate
 ]
 
 { #category : #'api - selection' }
 GtStreamingSpotterStepElement >> selectPreviousItem [
-	self selectAndRevealItemUsing: [ :aList | aList selectPrevious ]
+	self selectPreviousItemSmooth: true
+]
+
+{ #category : #navigation }
+GtStreamingSpotterStepElement >> selectPreviousItemSmooth: shouldAnimate [
+	self
+		selectAndRevealItemUsing: [ :aList | aList selectPrevious ]
+		smooth: shouldAnimate
 ]
 
 { #category : #'api - selection' }

@@ -53,6 +53,54 @@ GtSpotterByScripterExamples >> fireShortcut: aKeyCombination on: aField [
 ]
 
 { #category : #private }
+GtSpotterByScripterExamples >> holdArrowKey: aKey visiting: someResultIndices in: aScripter usingClock: aFrameClock [
+	| aResultsList aViewport |
+	aResultsList := self resultsListIn: aScripter.
+	aViewport := aResultsList childNamed: #scrollable.
+	aScripter
+		doStep: [ :aStep | 
+			aStep
+				label: ('Hold {1} while checking the rendered selection' format: {aKey name});
+				block: [ | aSpace aPreviousClock anInitialRepeatCount |
+					aSpace := aScripter space.
+					aPreviousClock := aScripter time.
+					aSpace time: aFrameClock.
+					aViewport scrollFlinger scroller time: aFrameClock.
+					anInitialRepeatCount := self repeatedShortcutCountIn: aScripter.
+					[ aSpace dispatchEvent: (BlKeyDownEvent new key: aKey).
+					aScripter pulse.
+					aFrameClock wait: BlKeyboardProcessor shortcutRepeatDelay.
+					someResultIndices
+						do: [ :anIndex | 
+							| aRow |
+							aScripter pulse.
+							self assert: aResultsList selectedIndices equals: {anIndex}.
+							self
+								assert: (self isResultAt: anIndex fullyVisibleIn: aViewport)
+								description: [ 'Selected result {1} should be visible while the key is held'
+										format: {anIndex} ].
+							aRow := aViewport layout childAtPosition: anIndex.
+							self assert: (aRow states hasState: BlElementState selected).
+							aFrameClock wait: BlKeyboardProcessor shortcutRepeatInterval ].
+					self
+						assert: (self repeatedShortcutCountIn: aScripter) - anInitialRepeatCount
+						equals: someResultIndices size ]
+						ensure: [ aSpace dispatchEvent: (BlKeyUpEvent new key: aKey).
+							aSpace time: aPreviousClock.
+							aViewport scrollFlinger scroller time: aPreviousClock ] ] ]
+]
+
+{ #category : #private }
+GtSpotterByScripterExamples >> isResultAt: anIndex fullyVisibleIn: aViewport [
+	| aRow |
+	aRow := aViewport layout childAtPosition: anIndex.
+	aRow ifNil: [ ^ false ].
+	^ aRow isVisibleInSpace
+		and: [ (aViewport bounds inSpace bounds asRectangle expandBy: 0 @ 0.5)
+				containsRect: aRow bounds inSpace bounds asRectangle ]
+]
+
+{ #category : #private }
 GtSpotterByScripterExamples >> navigateToResult: anIndex with: aKeyCombination in: aScripter [
 	aScripter
 		shortcutStep: [ :aStep | 
@@ -63,9 +111,57 @@ GtSpotterByScripterExamples >> navigateToResult: anIndex with: aKeyCombination i
 ]
 
 { #category : #private }
+GtSpotterByScripterExamples >> repeatedShortcutCountIn: aScripter [
+	^ (aScripter events
+		select: [ :anEvent | anEvent class = BlShortcutEvent and: [ anEvent isRepeated ] ])
+		size
+]
+
+{ #category : #private }
 GtSpotterByScripterExamples >> resultsListIn: aScripter [
 	aScripter element
 		currentStepElementDo: [ :aStep | ^ (aStep query // BrGroupedList) anyOne ]
+]
+
+{ #category : #private }
+GtSpotterByScripterExamples >> sampleDownArrowToResult: anIndex in: aScripter withFrameLengths: someFrameLengths [
+	| aResultsList aViewport someOffsets hasBeenVisible recordFrame |
+	aResultsList := self resultsListIn: aScripter.
+	aViewport := aResultsList childNamed: #scrollable.
+	someOffsets := OrderedCollection with: aViewport computeVerticalScrollOffset.
+	hasBeenVisible := false.
+	recordFrame := [ | isVisible |
+		self assert: aResultsList selectedIndices equals: {anIndex}.
+		(aViewport layout childAtPosition: anIndex)
+			ifNotNil: [ :aRow | self assert: (aRow states hasState: BlElementState selected) ].
+		isVisible := self isResultAt: anIndex fullyVisibleIn: aViewport.
+		hasBeenVisible ifTrue: [ self assert: isVisible ].
+		hasBeenVisible := isVisible.
+		someOffsets add: aViewport computeVerticalScrollOffset ].
+	aScripter
+		doStep: [ :aStep | 
+			aStep
+				label: 'Sample the scroll as the selection moves down';
+				onBreadthFirstChildOfClass: GtStreamingSpotterSearchField;
+				block: [ :aField | 
+					| aPreviousClock aFrameClock |
+					aPreviousClock := aScripter time.
+					aFrameClock := BlTime simulated.
+					aScripter space time: aFrameClock.
+					aViewport scrollFlinger scroller time: aFrameClock.
+					[ BlSpace simulateShortcut: BlKeyCombination arrowDown on: aField.
+					aScripter pulse.
+					recordFrame value.
+					someFrameLengths
+						do: [ :aFrameLength | 
+							aFrameClock wait: aFrameLength.
+							aScripter pulse.
+							recordFrame value ].
+					self assert: aViewport scrollState equals: #idle.
+					self assert: hasBeenVisible ]
+						ensure: [ aScripter space time: aPreviousClock.
+							aViewport scrollFlinger scroller time: aPreviousClock ] ] ].
+	^ someOffsets
 ]
 
 { #category : #accessing }
@@ -73,6 +169,34 @@ GtSpotterByScripterExamples >> scripter [
 	<gtExample>
 	<return: #BlScripter>
 	^ BlScripter new
+]
+
+{ #category : #examples }
+GtSpotterByScripterExamples >> spotterAnimatesClippedKeyboardSelection [
+	<gtExample>
+	<return: #BlScripter>
+	| aScripter aViewport aRow someOffsets anInitialOffset aFinalOffset |
+	aScripter := self spotterElementWithOverflowingResults.
+	self
+		navigateToResult: 3
+		with: BlKeyCombination arrowDown
+		in: aScripter.
+	aViewport := (self resultsListIn: aScripter) childNamed: #scrollable.
+	aRow := aViewport layout childAtPosition: 4.
+	self assert: aRow isNotNil.
+	self assert: (aRow isVisibleFullyInParent: aViewport) not.
+
+	someOffsets := self
+			sampleDownArrowToResult: 4
+			in: aScripter
+			withFrameLengths: (Array new: 12 withAll: 16 milliSeconds).
+	anInitialOffset := someOffsets first.
+	aFinalOffset := someOffsets last.
+	self
+		assert: (someOffsets asSet
+				count: [ :anOffset | anOffset > anInitialOffset and: [ anOffset < aFinalOffset ] ])
+				>= 2.
+	^ aScripter
 ]
 
 { #category : #examples }
@@ -952,11 +1076,60 @@ GtSpotterByScripterExamples >> spotterElementWithOverflowingResults [
 	^ aScripter
 ]
 
+{ #category : #examples }
+GtSpotterByScripterExamples >> spotterKeepsSelectionVisibleWhileArrowsRepeat [
+	<gtExample>
+	<return: #BlScripter>
+	| aScripter aFrameClock |
+	aScripter := self spotterElementWithOverflowingResults.
+	aFrameClock := BlTime simulated.
+	self
+		holdArrowKey: BlKeyboardKey arrowDown
+		visiting: #(4 5 6 8 9 10 11 12 12)
+		in: aScripter
+		usingClock: aFrameClock.
+	self
+		holdArrowKey: BlKeyboardKey arrowUp
+		visiting: #(10 9 8 6 5 4 3 2 2)
+		in: aScripter
+		usingClock: aFrameClock.
+	^ aScripter
+]
+
 { #category : #accessing }
 GtSpotterByScripterExamples >> spotterOnStart: aStartObject [
 	<gtExample>
 
 	^ GtSpotter on: aStartObject
+]
+
+{ #category : #examples }
+GtSpotterByScripterExamples >> spotterRevealsVirtualizedKeyboardSelectionAfterDelayedFrame [
+	<gtExample>
+	<return: #BlScripter>
+	| aScripter aResultsList aViewport someOffsets someFrameLengths |
+	aScripter := self spotterElementWithOverflowingResults.
+	aResultsList := self resultsListIn: aScripter.
+	aViewport := aResultsList childNamed: #scrollable.
+	aScripter
+		doStep: [ :aStep | 
+			aStep
+				label: 'Place the selection below the viewport';
+				block: [ aResultsList selectOne: 6 ] ].
+	self assert: aViewport computeVerticalScrollOffset equals: 0.
+	self assert: (aViewport layout childAtPosition: 8) isNil.
+
+	someFrameLengths := {80 milliSeconds}
+			, (Array new: 24 withAll: 16 milliSeconds).
+	someOffsets := self
+			sampleDownArrowToResult: 8
+			in: aScripter
+			withFrameLengths: someFrameLengths.
+	self assert: someOffsets last > someOffsets first.
+	someOffsets allButFirst
+		with: someOffsets allButLast
+		do: [ :anOffset :aPreviousOffset | self assert: anOffset >= aPreviousOffset ].
+	^ aScripter
 ]
 
 { #category : #examples }
@@ -1056,14 +1229,9 @@ GtSpotterByScripterExamples >> waitForVisibleResult: anIndex in: aScripter [
 	aResultsList := self resultsListIn: aScripter.
 	aViewport := aResultsList childNamed: #scrollable.
 	aScripter wait
-		forCondition: [ (aResultsList selectedIndices = {anIndex}
-					and: [ aViewport scrollState ~= #settling ])
-					and: [ (aViewport layout childAtPosition: anIndex)
-							ifNil: [ false ]
-							ifNotNil: [ :aRow | 
-								aRow isVisibleInSpace
-									and: [ (aViewport bounds inSpace bounds asRectangle expandBy: 0 @ 0.5)
-											containsRect: aRow bounds inSpace bounds asRectangle ] ] ] ]
+		forCondition: [ aResultsList selectedIndices = {anIndex}
+					and: [ aViewport scrollState ~= #settling
+							and: [ self isResultAt: anIndex fullyVisibleIn: aViewport ] ] ]
 			pulseDuring: 2 seconds;
 		label: ('Wait until selected result {1} is fully visible' format: {anIndex});
 		play

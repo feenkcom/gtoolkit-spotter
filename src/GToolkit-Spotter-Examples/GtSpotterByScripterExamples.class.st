@@ -1161,7 +1161,8 @@ GtSpotterByScripterExamples >> spotterScrollsToKeyboardSelection [
 				navigateToResult: anIndex
 				with: BlKeyCombination arrowDown
 				in: aScripter ].
-	self assert: (aViewport layout childAtPosition: 8) isNil.
+	self assert: (self isResultAt: 8 fullyVisibleIn: aViewport) not.
+	anOffset := aViewport computeVerticalScrollOffset.
 	aScrollStates removeAll.
 	self
 		navigateToResult: 8

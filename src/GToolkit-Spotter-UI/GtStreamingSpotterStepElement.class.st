@@ -81,8 +81,6 @@ GtStreamingSpotterStepElement >> initialize [
 		when: BrSelectionChanged do: [ self onSelectedCandidateMaybeChanged ];
 		when: BrItemsProviderItemsChangedEvent
 			do: [ self onSelectedCandidateMaybeChanged ];
-		addEventFilterOn: BlMouseWheelEvent
-			do: [ :anEvent | self onResultsMouseWheel: anEvent ];
 		headerElementStencil: [ self newCategoryElement
 				id: GtSpotterCategoryElementId;
 				spotterStep: spotterStep ];
@@ -166,15 +164,6 @@ GtStreamingSpotterStepElement >> onLoadingStarted: anItemsProviderStartedLoading
 				ifFalse: [ aCollection add: anItemsProvider ] ] ]
 ]
 
-{ #category : #private }
-GtStreamingSpotterStepElement >> onResultsMouseWheel: anEvent [
-	| aViewport |
-	(anEvent vector isZero or: [ anEvent isPrimarilyHorizontal ])
-		ifTrue: [ ^ self ].
-	aViewport := resultsElement childNamed: #scrollable.
-	aViewport smoothScroller ifNotNil: [ aViewport stopScroll ]
-]
-
 { #category : #'private - event handling' }
 GtStreamingSpotterStepElement >> onSearchQueryChanged [
 	| aGroupesStream aGroupesItemProvider |
@@ -212,33 +201,6 @@ GtStreamingSpotterStepElement >> onSpotterStepChanged [
 	self onSearchQueryChanged
 ]
 
-{ #category : #private }
-GtStreamingSpotterStepElement >> revealResultAt: anIndex smooth: shouldAnimate [
-	| aViewport |
-	shouldAnimate ifFalse: [ ^ resultsElement scrollToIndex: anIndex ].
-
-	aViewport := resultsElement childNamed: #scrollable.
-	aViewport stopScroll.
-	aViewport isLayoutFrozen ifTrue: [ ^ self ].
-	aViewport layout
-		startSmoothScroll: (GtSpotterSelectionScroller new
-				targetPosition: anIndex;
-				yourself)
-]
-
-{ #category : #private }
-GtStreamingSpotterStepElement >> selectAndRevealItemUsing: aSelectionBlock smooth: shouldAnimate [
-	| aPreviousIndex |
-	aPreviousIndex := resultsElement selectedIndices
-			ifEmpty: [ nil ]
-			ifNotEmpty: [ :theIndices | theIndices first ].
-	aSelectionBlock value: resultsElement.
-	resultsElement
-		selectedEntityDo: [ :anEntity :anIndex | 
-			(anEntity isItem and: [ anIndex ~= aPreviousIndex ])
-				ifTrue: [ self revealResultAt: anIndex smooth: shouldAnimate ] ]
-]
-
 { #category : #'api - selection' }
 GtStreamingSpotterStepElement >> selectNextItem [
 	self selectNextItemSmooth: true
@@ -246,8 +208,8 @@ GtStreamingSpotterStepElement >> selectNextItem [
 
 { #category : #navigation }
 GtStreamingSpotterStepElement >> selectNextItemSmooth: shouldAnimate [
-	self
-		selectAndRevealItemUsing: [ :aList | aList selectNext ]
+	resultsElement
+		selectAndRevealUsing: [ :aList | aList selectNext ]
 		smooth: shouldAnimate
 ]
 
@@ -258,8 +220,8 @@ GtStreamingSpotterStepElement >> selectPreviousItem [
 
 { #category : #navigation }
 GtStreamingSpotterStepElement >> selectPreviousItemSmooth: shouldAnimate [
-	self
-		selectAndRevealItemUsing: [ :aList | aList selectPrevious ]
+	resultsElement
+		selectAndRevealUsing: [ :aList | aList selectPrevious ]
 		smooth: shouldAnimate
 ]
 

@@ -73,12 +73,14 @@ GtStreamingSpotterElement >> handleItemDiveIn: anEvent [
 
 { #category : #'private - event handling' }
 GtStreamingSpotterElement >> handleSelectNext: anEvent [
-	self currentStepElementDo: [ :anElement | anElement selectNextItem ]
+	self
+		currentStepElementDo: [ :anElement | anElement selectNextItemSmooth: anEvent isRepeated not ]
 ]
 
 { #category : #'private - event handling' }
 GtStreamingSpotterElement >> handleSelectPrevious: anEvent [
-	self currentStepElementDo: [ :anElement | anElement selectPreviousItem ]
+	self
+		currentStepElementDo: [ :anElement | anElement selectPreviousItemSmooth: anEvent isRepeated not ]
 ]
 
 { #category : #'private - event handling' }

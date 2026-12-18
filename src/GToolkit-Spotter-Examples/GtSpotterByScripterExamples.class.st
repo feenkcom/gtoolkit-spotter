@@ -125,10 +125,11 @@ GtSpotterByScripterExamples >> resultsListIn: aScripter [
 
 { #category : #private }
 GtSpotterByScripterExamples >> sampleDownArrowToResult: anIndex in: aScripter withFrameLengths: someFrameLengths [
-	| aResultsList aViewport someOffsets hasBeenVisible recordFrame |
+	| aResultsList aViewport aScrollDistance someScrollDistances hasBeenVisible recordFrame |
 	aResultsList := self resultsListIn: aScripter.
 	aViewport := aResultsList childNamed: #scrollable.
-	someOffsets := OrderedCollection with: aViewport computeVerticalScrollOffset.
+	aScrollDistance := 0.
+	someScrollDistances := OrderedCollection with: aScrollDistance.
 	hasBeenVisible := false.
 	recordFrame := [ | isVisible |
 		self assert: aResultsList selectedIndices equals: {anIndex}.
@@ -137,19 +138,23 @@ GtSpotterByScripterExamples >> sampleDownArrowToResult: anIndex in: aScripter wi
 		isVisible := self isResultAt: anIndex fullyVisibleIn: aViewport.
 		hasBeenVisible ifTrue: [ self assert: isVisible ].
 		hasBeenVisible := isVisible.
-		someOffsets add: aViewport computeVerticalScrollOffset ].
+		someScrollDistances add: aScrollDistance ].
 	aScripter
 		doStep: [ :aStep | 
 			aStep
 				label: 'Sample the scroll as the selection moves down';
 				onBreadthFirstChildOfClass: GtStreamingSpotterSearchField;
 				block: [ :aField | 
-					| aPreviousClock aFrameClock |
+					| aPreviousClock aFrameClock aScrollHandler |
 					aPreviousClock := aScripter time.
 					aFrameClock := BlTime simulated.
 					aScripter space time: aFrameClock.
 					aViewport scrollFlinger scroller time: aFrameClock.
-					[ BlSpace simulateShortcut: BlKeyCombination arrowDown on: aField.
+					aScrollHandler := BlEventHandler
+							on: BlElementScrolledEvent
+							do: [ :anEvent | aScrollDistance := aScrollDistance + anEvent delta y ].
+					[ aViewport addEventHandler: aScrollHandler.
+					BlSpace simulateShortcut: BlKeyCombination arrowDown on: aField.
 					aScripter pulse.
 					recordFrame value.
 					someFrameLengths
@@ -159,9 +164,10 @@ GtSpotterByScripterExamples >> sampleDownArrowToResult: anIndex in: aScripter wi
 							recordFrame value ].
 					self assert: aViewport scrollState equals: #idle.
 					self assert: hasBeenVisible ]
-						ensure: [ aScripter space time: aPreviousClock.
+						ensure: [ aViewport removeEventHandler: aScrollHandler.
+							aScripter space time: aPreviousClock.
 							aViewport scrollFlinger scroller time: aPreviousClock ] ] ].
-	^ someOffsets
+	^ someScrollDistances
 ]
 
 { #category : #accessing }
@@ -175,7 +181,7 @@ GtSpotterByScripterExamples >> scripter [
 GtSpotterByScripterExamples >> spotterAnimatesClippedKeyboardSelection [
 	<gtExample>
 	<return: #BlScripter>
-	| aScripter aViewport aRow someOffsets anInitialOffset aFinalOffset |
+	| aScripter aViewport aRow someScrollDistances anInitialDistance aFinalDistance |
 	aScripter := self spotterElementWithOverflowingResults.
 	self
 		navigateToResult: 3
@@ -186,15 +192,15 @@ GtSpotterByScripterExamples >> spotterAnimatesClippedKeyboardSelection [
 	self assert: aRow isNotNil.
 	self assert: (aRow isVisibleFullyInParent: aViewport) not.
 
-	someOffsets := self
+	someScrollDistances := self
 			sampleDownArrowToResult: 4
 			in: aScripter
 			withFrameLengths: (Array new: 12 withAll: 16 milliSeconds).
-	anInitialOffset := someOffsets first.
-	aFinalOffset := someOffsets last.
+	anInitialDistance := someScrollDistances first.
+	aFinalDistance := someScrollDistances last.
 	self
-		assert: (someOffsets asSet
-				count: [ :anOffset | anOffset > anInitialOffset and: [ anOffset < aFinalOffset ] ])
+		assert: (someScrollDistances asSet
+				count: [ :aDistance | aDistance > anInitialDistance and: [ aDistance < aFinalDistance ] ])
 				>= 2.
 	^ aScripter
 ]
@@ -1107,7 +1113,7 @@ GtSpotterByScripterExamples >> spotterOnStart: aStartObject [
 GtSpotterByScripterExamples >> spotterRevealsVirtualizedKeyboardSelectionAfterDelayedFrame [
 	<gtExample>
 	<return: #BlScripter>
-	| aScripter aResultsList aViewport someOffsets someFrameLengths |
+	| aScripter aResultsList aViewport someScrollDistances someFrameLengths |
 	aScripter := self spotterElementWithOverflowingResults.
 	aResultsList := self resultsListIn: aScripter.
 	aViewport := aResultsList childNamed: #scrollable.
@@ -1121,14 +1127,14 @@ GtSpotterByScripterExamples >> spotterRevealsVirtualizedKeyboardSelectionAfterDe
 
 	someFrameLengths := {80 milliSeconds}
 			, (Array new: 24 withAll: 16 milliSeconds).
-	someOffsets := self
+	someScrollDistances := self
 			sampleDownArrowToResult: 8
 			in: aScripter
 			withFrameLengths: someFrameLengths.
-	self assert: someOffsets last > someOffsets first.
-	someOffsets allButFirst
-		with: someOffsets allButLast
-		do: [ :anOffset :aPreviousOffset | self assert: anOffset >= aPreviousOffset ].
+	self assert: someScrollDistances last > someScrollDistances first.
+	someScrollDistances allButFirst
+		with: someScrollDistances allButLast
+		do: [ :aDistance :aPreviousDistance | self assert: aDistance >= aPreviousDistance ].
 	^ aScripter
 ]
 
